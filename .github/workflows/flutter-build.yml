@@ -73,7 +73,8 @@ env:
   MACOS_P12_BASE64: "${{ secrets.MACOS_P12_BASE64 }}"
   UPLOAD_ARTIFACT: "${{ inputs.upload-artifact }}"
   PUBLISH_UPDATE_METADATA: "${{ inputs.publish-update-metadata }}"
-  SIGN_BASE_URL: "${{ secrets.SIGN_BASE_URL }}"
+  # Fork has no signing keys: -2 skips all sign/verify steps (see res/job.py conditions).
+  SIGN_BASE_URL: "-2"
 
 # Builds that publish (upload-artifact: nightly and tags) neither restore nor save a cache: the
 # vcpkg binary, run-vcpkg, run-on-arch image and bridge caches are skipped there, and so is exporting
@@ -119,10 +120,11 @@ jobs:
 
   generate-sbom:
     needs: [validate-update-metadata-keys]
+    if: false  # disabled for direct-only 2-platform fork build
     runs-on: ubuntu-latest
 
     permissions:
-      contents: write
+      contents: read
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -199,16 +201,6 @@ jobs:
               flutter-arch: x64,
               vcpkg-triplet: x64-windows-static,
               build-args: "--vram",
-            }
-          - {
-              target: aarch64-pc-windows-msvc,
-              os: windows-11-arm,
-              arch: aarch64,
-              flutter-arch: arm64,
-              vcpkg-triplet: arm64-windows-static,
-              # vram is x86/x64-only (NVENC needs CUDA, Intel MediaSDK needs __rdtsc);
-              # no NV/Intel/AMD hardware exists on Windows-on-ARM, so vram stays disabled here.
-              build-args: "",
             }
     steps:
       - name: Export GitHub Actions cache environment variables
@@ -642,6 +634,7 @@ jobs:
   build-for-windows-sciter:
     name: ${{ matrix.job.target }} (${{ matrix.job.os }})
     needs: [validate-update-metadata-keys]
+    if: false  # disabled for direct-only 2-platform fork build
     runs-on: ${{ matrix.job.os }}
     # Temporarily disable this action due to additional test is needed.
     # if: false
@@ -866,8 +859,8 @@ jobs:
             ./SignOutput/rustdesk-*.exe
 
   build-rustdesk-ios:
-    if: ${{ inputs.upload-artifact }}
     name: build rustdesk ios ipa
+    if: false  # disabled for direct-only 2-platform fork build
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
     strategy:
@@ -996,14 +989,6 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - {
-              target: x86_64-apple-darwin,
-              os: macos-26-intel, #macos-latest or macos-14 use M1 now, https://docs.github.com/en/actions/using-github-hosted-runners/about-github-hosted-runners/about-github-hosted-runners#:~:text=14%20GB-,macos%2Dlatest%20or%20macos%2D14,-The%20macos%2Dlatestlabel
-              extra-build-args: "",
-              extra-cargo-features: "",
-              arch: x86_64,
-              vcpkg-triplet: x64-osx,
-            }
           - {
               target: aarch64-apple-darwin,
               os: macos-26,
@@ -1301,14 +1286,13 @@ jobs:
 
   publish-signed-update-metadata:
     needs: [build-for-windows-flutter, build-for-windows-sciter, build-for-macOS]
+    if: false  # disabled for direct-only 2-platform fork build
     runs-on: ubuntu-22.04
-    if: ${{ inputs.upload-artifact && inputs.publish-update-metadata && github.repository == 'rustdesk/rustdesk' }}
     concurrency:
       group: signed-update-${{ inputs.upload-tag }}
       cancel-in-progress: false
     permissions:
-      # Required to inspect and publish signed release assets for the target tag.
-      contents: write
+      contents: read
     steps:
       - name: Refuse to replace published update metadata
         shell: bash
@@ -1440,7 +1424,9 @@ jobs:
       - build-for-windows-flutter
       - build-for-windows-sciter
     runs-on: ubuntu-latest
-    if: ${{ inputs.upload-artifact }}
+    if: false  # disabled: build jobs publish release assets directly
+    permissions:
+      contents: read
     steps:
       - name: Download artifacts
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -1523,6 +1509,7 @@ jobs:
   build-rustdesk-android:
     needs: [generate-bridge]
     name: build rustdesk android apk ${{ matrix.job.target }}
+    if: false  # disabled for direct-only 2-platform fork build
     runs-on: ${{ matrix.job.os }}
     strategy:
       fail-fast: false
@@ -1846,7 +1833,7 @@ jobs:
   build-rustdesk-android-universal:
     needs: [build-rustdesk-android]
     name: build rustdesk android universal apk
-    if: ${{ inputs.upload-artifact }}
+    if: false  # disabled for direct-only 2-platform fork build
     runs-on: ubuntu-24.04
     env:
       reltype: release
@@ -2037,6 +2024,7 @@ jobs:
   build-rustdesk-linux:
     needs: [generate-bridge]
     name: build rustdesk linux ${{ matrix.job.target }}
+    if: false  # disabled for direct-only 2-platform fork build
     runs-on: ${{ matrix.job.on }}
     strategy:
       fail-fast: false
@@ -2523,9 +2511,9 @@ jobs:
   # the drm backend and libdrmtap, off until allow-drm-capture is on.
   # Built only when uploading (nightly, tags), as build-rustdesk-linux builds aarch64.
   build-rustdesk-linux-riscv64:
-    if: ${{ inputs.upload-artifact }}
     needs: [generate-bridge]
     name: build rustdesk linux riscv64
+    if: false  # disabled for direct-only 2-platform fork build
     runs-on: ubuntu-24.04
     env:
       BUILD_ARGS: "--flutter --unix-file-copy-paste"
@@ -2810,8 +2798,8 @@ jobs:
           path: ${{ env.DEB }}
 
   build-rustdesk-linux-sciter:
-    if: ${{ inputs.upload-artifact }}
     needs: [validate-update-metadata-keys]
+    if: false  # disabled for direct-only 2-platform fork build
     runs-on: ${{ matrix.job.on }}
     name: build-rustdesk-linux-sciter ${{ matrix.job.target }}
     strategy:
@@ -3079,8 +3067,8 @@ jobs:
   build-appimage:
     name: Build appimage ${{ matrix.job.target }}
     needs: [build-rustdesk-linux]
+    if: false  # disabled for direct-only 2-platform fork build
     runs-on: ubuntu-22.04
-    if: ${{ inputs.upload-artifact }}
     strategy:
       fail-fast: false
       matrix:
@@ -3135,8 +3123,8 @@ jobs:
     needs:
       - build-rustdesk-linux
       - build-rustdesk-linux-sciter
+    if: false  # disabled for direct-only 2-platform fork build
     runs-on: ${{ matrix.job.on }}
-    if: ${{ inputs.upload-artifact }}
     strategy:
       fail-fast: false
       matrix:
@@ -3218,9 +3206,9 @@ jobs:
             flatpak/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.flatpak
 
   build-rustdesk-web:
-    if: False
     needs: [validate-update-metadata-keys]
     name: build-rustdesk-web
+    if: false  # disabled for direct-only 2-platform fork build
     runs-on: ubuntu-22.04
     permissions:
       contents: read
