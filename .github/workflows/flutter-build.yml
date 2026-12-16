@@ -187,7 +187,6 @@ jobs:
   build-for-windows-flutter:
     name: ${{ matrix.job.target }}
     needs: [build-RustDeskTempTopMostWindow, generate-bridge]
-    if: false  # temporary: Windows artifact already published; rebuild macOS only
     runs-on: ${{ matrix.job.os }}
     strategy:
       fail-fast: false
