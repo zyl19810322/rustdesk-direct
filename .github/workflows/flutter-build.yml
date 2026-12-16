@@ -983,6 +983,7 @@ jobs:
 
   build-for-macOS:
     name: ${{ matrix.job.target }}
+    if: false  # temporary: user already has locally repaired Mac build; rebuild Windows only
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
     strategy:
