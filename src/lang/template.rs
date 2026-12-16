@@ -723,6 +723,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Changelog", ""),
         ("keep-awake-during-outgoing-sessions-label", ""),
         ("keep-awake-during-incoming-sessions-label", ""),
+        ("mute-when-controlled-label", ""),
         ("Continue with {}", ""),
         ("Display Name", ""),
         ("password-hidden-tip", ""),

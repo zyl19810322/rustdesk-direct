@@ -200,6 +200,10 @@ pub const OPTION_KEEP_SCREEN_ON: &str = "keep-screen-on";
 // Server-side: keep host system awake during incoming sessions (Security setting)
 pub const OPTION_KEEP_AWAKE_DURING_INCOMING_SESSIONS: &str = "keep-awake-during-incoming-sessions";
 
+// Server-side: mute host system audio during incoming sessions (Security setting)
+// "allow-" prefix so option2bool defaults to false and bool2option stores Y/N.
+pub const OPTION_ALLOW_MUTE_WHEN_CONTROLLED: &str = "allow-mute-when-controlled";
+
 // Client-side: keep client system awake during outgoing sessions (General setting)
 pub const OPTION_KEEP_AWAKE_DURING_OUTGOING_SESSIONS: &str = "keep-awake-during-outgoing-sessions";
 
@@ -358,6 +362,7 @@ pub const KEYS_SETTINGS: &[&str] = &[
     OPTION_DISABLE_UDP,
     OPTION_ALLOW_INSECURE_TLS_FALLBACK,
     OPTION_KEEP_AWAKE_DURING_INCOMING_SESSIONS,
+    OPTION_ALLOW_MUTE_WHEN_CONTROLLED,
     OPTION_ALLOW_AUTO_UPDATE,
     OPTION_ALLOW_KCP_CC,
     OPTION_ALLOW_WEBRTC_CC,

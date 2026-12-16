@@ -7,6 +7,11 @@
 //! that count on both connection open and close, so there is a single source
 //! of truth: one or more control sessions -> muted, none -> restored.
 //!
+//! The feature is gated by the `allow-mute-when-controlled` option (Security
+//! tab, off by default). When it is off the caller passes `false` and the OS
+//! audio state is never touched, so the client behaves exactly like stock
+//! RustDesk.
+//!
 //! The OS state is set explicitly (not toggled): macOS uses osascript's
 //! "with/without output muted"; Windows uses CoreAudio's IAudioEndpointVolume::
 //! SetMute(TRUE/FALSE). Both are idempotent set operations, so redundant calls

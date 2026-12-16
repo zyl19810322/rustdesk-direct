@@ -723,6 +723,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Changelog", "更新日志"),
         ("keep-awake-during-outgoing-sessions-label", "传出会话期间保持屏幕常亮"),
         ("keep-awake-during-incoming-sessions-label", "传入会话期间保持屏幕常亮"),
+        ("mute-when-controlled-label", "被控时静音"),
         ("Continue with {}", "使用 {} 登录"),
         ("Display Name", "显示名称"),
         ("password-hidden-tip", "永久密码已设置（已隐藏）"),

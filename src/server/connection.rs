@@ -200,6 +200,7 @@ lazy_static::lazy_static! {
     pub static ref CONTROL_PERMISSIONS_ARRAY: Arc::<Mutex<Vec<(i32, ControlPermissions)>>> = Default::default();
     static ref WAKELOCK_SENDER: Arc::<Mutex<std::sync::mpsc::Sender<(usize, usize)>>> = Arc::new(Mutex::new(start_wakelock_thread()));
     static ref WAKELOCK_KEEP_AWAKE_OPTION: Arc::<Mutex<Option<bool>>> = Default::default();
+    static ref MUTE_WHEN_CONTROLLED_OPTION: Arc::<Mutex<Option<bool>>> = Default::default();
 }
 
 #[cfg(feature = "flutter")]
@@ -7222,12 +7223,17 @@ mod raii {
                 .iter()
                 .filter(|c| c.conn_type == AuthConnType::Remote)
                 .count();
-            // Mute the controlled machine's speakers whenever a desktop-control
+            // Mute the controlled machine's speakers while a desktop-control
             // session is active, restore when the last one ends. Driven by the
             // same AUTHED_CONNS remote count used for keep-awake above, so no
-            // separate counter is needed; sync is idempotent.
+            // separate counter is needed; sync is idempotent. Gated by the
+            // "Mute when controlled" option (off by default): when disabled we
+            // never touch the OS audio state, matching stock RustDesk.
+            let mute_when_controlled =
+                config::Config::get_bool_option(keys::OPTION_ALLOW_MUTE_WHEN_CONTROLLED);
+            *MUTE_WHEN_CONTROLLED_OPTION.lock().unwrap() = Some(mute_when_controlled);
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
-            crate::system_mute::sync_mute_state(remote_count > 0);
+            crate::system_mute::sync_mute_state(remote_count > 0 && mute_when_controlled);
             allow_err!(WAKELOCK_SENDER
                 .lock()
                 .unwrap()
@@ -7237,8 +7243,11 @@ mod raii {
         pub fn check_wake_lock_on_setting_changed() {
             let current =
                 config::Config::get_bool_option(keys::OPTION_KEEP_AWAKE_DURING_INCOMING_SESSIONS);
+            let current_mute =
+                config::Config::get_bool_option(keys::OPTION_ALLOW_MUTE_WHEN_CONTROLLED);
             let cached = *WAKELOCK_KEEP_AWAKE_OPTION.lock().unwrap();
-            if cached != Some(current) {
+            let cached_mute = *MUTE_WHEN_CONTROLLED_OPTION.lock().unwrap();
+            if cached != Some(current) || cached_mute != Some(current_mute) {
                 Self::check_wake_lock();
             }
         }

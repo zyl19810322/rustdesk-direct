@@ -255,6 +255,7 @@ const String kOptionKeepScreenOn = "keep-screen-on";
 
 const String kOptionKeepAwakeDuringIncomingSessions = "keep-awake-during-incoming-sessions";
 const String kOptionKeepAwakeDuringOutgoingSessions = "keep-awake-during-outgoing-sessions";
+const String kOptionMuteWhenControlled = "allow-mute-when-controlled";
 
 const String kOptionShowMobileAction = "showMobileActions";
 
