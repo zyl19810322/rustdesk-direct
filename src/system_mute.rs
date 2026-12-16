@@ -43,20 +43,19 @@ fn apply_mute() {
 
 #[cfg(target_os = "windows")]
 fn apply_mute() {
-    // APPCOMMAND_VOLUME_MUTE is a toggle. The AtomicBool above guarantees the
-    // command is issued exactly once per state change, keeping it in sync with
-    // the desired state. PowerShell avoids depending on windows-crate API shapes.
-    const PS: &str = concat!(
-        "Add-Type -Namespace W -Name N -MemberDefinition ",
-        "'[DllImport(\"user32.dll\", SetLastError=true)] public static extern ",
-        "IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);';",
-        "[W.N]::SendMessage([IntPtr]0xffff, 0x0319, [IntPtr]::Zero, [IntPtr]0x80000) | Out-Null",
-    );
-    if let Err(e) = std::process::Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", PS])
-        .status()
-    {
-        hbb_common::log::error!("mute system audio: failed to run powershell: {}", e);
+    // Broadcast WM_APPCOMMAND / APPCOMMAND_VOLUME_MUTE to all top-level windows:
+    // the same system-wide mute as pressing the keyboard mute key. This is a
+    // toggle; the AtomicBool above guarantees it fires once per state change.
+    // Use winapi (already a dependency, loosely-typed) rather than the strict
+    // windows crate newtypes, matching the existing SendMessageW call in
+    // src/platform/windows.rs -- no subprocess, no PowerShell, no C# compile.
+    use winapi::shared::minwindef::LPARAM;
+    use winapi::um::winuser::{SendMessageW, APPCOMMAND_VOLUME_MUTE, WM_APPCOMMAND};
+    const HWND_BROADCAST: usize = 0xffff;
+    // lParam packs the app command in the high word: APPCOMMAND << 16.
+    let lparam: LPARAM = (APPCOMMAND_VOLUME_MUTE as LPARAM) << 16;
+    unsafe {
+        SendMessageW(HWND_BROADCAST as *mut _, WM_APPCOMMAND, 0, lparam);
     }
 }
 
