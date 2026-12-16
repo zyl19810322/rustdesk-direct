@@ -983,7 +983,6 @@ jobs:
 
   build-for-macOS:
     name: ${{ matrix.job.target }}
-    if: false  # temporary: user already has locally repaired Mac build; rebuild Windows only
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
     strategy:
@@ -1211,6 +1210,21 @@ jobs:
           cargo test --locked --release --lib --features "$FEATURES"
           # Opt-in, and its macOS tests run nowhere else.
           cargo test --locked --release -p clipboard --features unix-file-copy-paste
+
+      - name: Repair ad-hoc signature of unsigned app
+        if: env.UPLOAD_ARTIFACT == 'true' && env.MACOS_P12_BASE64 == null
+        shell: bash
+        run: |
+          APP="./flutter/build/macos/Build/Products/Release/RustDesk.app"
+          # build.py copies helper binaries (service, etc.) into the .app bundle after
+          # Flutter/Xcode signed it, which breaks the ad-hoc signature seal. A dmg built
+          # from that app is silently refused by Gatekeeper ("no dialog, won't open").
+          # Without a Developer ID cert (fork build), re-sign ad-hoc here so the seal is
+          # valid and the app opens locally. Requires no keychain or notarization.
+          xattr -cr "$APP"
+          codesign --force --deep --sign - "$APP"
+          # Fail the build if the repaired app cannot even report its version.
+          "$APP/Contents/MacOS/RustDesk" --version
 
       - name: create unsigned dmg
         if: env.UPLOAD_ARTIFACT == 'true'
