@@ -410,9 +410,6 @@ pub struct Connection<'a> {
     recording: bool,
     block_input: bool,
     privacy_mode: bool,
-    // Whether this session registered a system mute on the controlled machine.
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    session_muted: bool,
     // Dropping the receiver cancels the pending activation.
     #[cfg(windows)]
     privacy_preparation: Option<(
@@ -657,8 +654,6 @@ impl Connection<'_> {
             recording: Self::permission(keys::OPTION_ENABLE_RECORD_SESSION, &control_permissions),
             block_input: Self::permission(keys::OPTION_ENABLE_BLOCK_INPUT, &control_permissions),
             privacy_mode: Self::permission(keys::OPTION_ENABLE_PRIVACY_MODE, &control_permissions),
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
-            session_muted: false,
             #[cfg(windows)]
             privacy_preparation: None,
             control_permissions,
@@ -2038,14 +2033,6 @@ impl Connection<'_> {
             self.tx_from_authed.clone(),
             self.lr.clone(),
         ));
-        // Mute the controlled machine's own speakers for the duration of a
-        // real desktop-control session (not file transfer / port forward /
-        // camera / terminal). Tracked on the Connection so Drop can restore it.
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
-        if auth_conn_type == AuthConnType::Remote {
-            self.session_muted = true;
-            crate::system_mute::on_session_start();
-        }
         self.session_last_recv_time = SESSIONS
             .lock()
             .unwrap()
@@ -7031,13 +7018,6 @@ impl Drop for Connection<'_> {
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         self.release_pressed_modifiers();
 
-        // Restore the controlled machine's speakers when the last muted
-        // control session goes away.
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
-        if self.session_muted {
-            crate::system_mute::on_session_end();
-        }
-
         if let Some(s) = self.terminal_generic_service.as_ref() {
             s.join();
         }
@@ -7242,6 +7222,12 @@ mod raii {
                 .iter()
                 .filter(|c| c.conn_type == AuthConnType::Remote)
                 .count();
+            // Mute the controlled machine's speakers whenever a desktop-control
+            // session is active, restore when the last one ends. Driven by the
+            // same AUTHED_CONNS remote count used for keep-awake above, so no
+            // separate counter is needed; sync is idempotent.
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            crate::system_mute::sync_mute_state(remote_count > 0);
             allow_err!(WAKELOCK_SENDER
                 .lock()
                 .unwrap()
